@@ -1,0 +1,6 @@
+{
+ "Paused": "Пауза",
+ "Restart from the last checkpoint": "Начать с последней контрольной точки",
+ "Resume": "Продолжить",
+ "{v} {n|coin|coins} collected": "{v} {n|монета собрана|монеты собраны|монет собрано}"
+}

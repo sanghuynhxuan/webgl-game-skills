@@ -1,0 +1,6 @@
+{
+ "Paused": "Pause",
+ "Restart from the last checkpoint": "Recommencer au dernier point de contrôle",
+ "Resume": "Reprendre",
+ "{v} {n|coin|coins} collected": "{v} {n|pièce ramassée|pièces ramassées}"
+}

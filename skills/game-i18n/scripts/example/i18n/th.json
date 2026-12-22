@@ -1,0 +1,6 @@
+{
+ "Paused": "หยุดชั่วคราว",
+ "Restart from the last checkpoint": "เริ่มใหม่จากเช็กพอยต์ล่าสุด",
+ "Resume": "เล่นต่อ",
+ "{v} {n|coin|coins} collected": "เก็บได้ {v} เหรียญ"
+}

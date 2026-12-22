@@ -1,0 +1,13 @@
+{
+  "name": "webgl-game-skills",
+  "owner": { "name": "webgl-game-skills contributors" },
+  "description": "Skills for making browser games out of code alone",
+  "plugins": [
+    {
+      "name": "webgl-game-skills",
+      "source": "./",
+      "description": "Eight skills: engine, effects, sound, levels and solvers, typefaces, game feel, languages, headless tests",
+      "category": "development"
+    }
+  ]
+}

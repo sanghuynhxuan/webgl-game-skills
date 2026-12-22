@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layered effects</title>
+<!-- Run: `python3 -m http.server` in this folder, open http://localhost:8000/demo.html
+     Add ?strip to see the frame strip and the measurements straight away; strip.mjs saves both without a window. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #dfe5ee; font: 14px/1.4 system-ui, sans-serif } canvas { display: block; width: 100vw; height: 100vh }
+  nav { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center } button { font: inherit; color: inherit; background: #1b2130d9; border: 1px solid #3a4560; border-radius: 8px; padding: 9px 13px; cursor: pointer } button:hover, button[aria-pressed=true] { border-color: #ffb35c; color: #ffd9a8 }
+  #out { position: fixed; inset: 0; overflow: auto; background: #0b0d12f5; padding: 14px; display: none } #out canvas { width: 100%; height: auto } #out pre { font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap }
+</style>
+<canvas id="view"></canvas><nav id="bar"></nav><div id="out"></div>
+<script type="module">
+import { Effects, RECIPES, MOMENTS, compile, NOISE } from './fx.mjs';
+
+const canvas = document.getElementById('view'), gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+if (!gl) document.body.textContent = 'This page needs WebGL2.';
+const HDR = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')), NEAR = .1, FAR = 80;
+
+// --- a tiny arena: floor, pillars and a 1.8 m figure, because effects without scale and without something to light cannot be judged
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const perspective = (fov, aspect) => { const f = 1 / Math.tan(fov / 2), d = NEAR - FAR; return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (FAR + NEAR) / d, -1, 0, 0, 2 * FAR * NEAR / d, 0]); };
+const look = (e, t) => { const n = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }, x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], z = n([e[0] - t[0], e[1] - t[1], e[2] - t[2]]), x = n(x3([0, 1, 0], z)), y = x3(z, x), d = (v) => -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, d(x), d(y), d(z), 1]); };
+const mesh = []; const quad = (a, b, c, d, n, m) => { for (const p of [a, b, c, a, c, d]) mesh.push(...p, ...n, m); };
+const box = (x, y, z, w, h, d, m) => { const X = [x - w / 2, x + w / 2], Y = [y, y + h], Z = [z - d / 2, z + d / 2], P = (i, j, k) => [X[i], Y[j], Z[k]]; quad(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1), [0, 0, 1], m); quad(P(1, 0, 0), P(0, 0, 0), P(0, 1, 0), P(1, 1, 0), [0, 0, -1], m); quad(P(1, 0, 1), P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), [1, 0, 0], m); quad(P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0), [-1, 0, 0], m); quad(P(0, 1, 1), P(1, 1, 1), P(1, 1, 0), P(0, 1, 0), [0, 1, 0], m); };
+const lathe = (x, z, rows, m) => { for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < 14; j++) { const A = [j, j + 1].map((k) => k / 14 * 6.2832), v = (r, a) => [x + r[0] * Math.cos(a), r[1], z + r[0] * Math.sin(a)], am = (A[0] + A[1]) / 2; quad(v(rows[i], A[1]), v(rows[i], A[0]), v(rows[i + 1], A[0]), v(rows[i + 1], A[1]), [Math.cos(am), rows[i][0] > rows[i + 1][0] ? .5 : -.1, Math.sin(am)], m); } };
+quad([-30, 0, 30], [30, 0, 30], [30, 0, -30], [-30, 0, -30], [0, 1, 0], 0);
+for (const [x, z, h] of [[-4.6, -3.4, 3.2], [0, -5, 4.4], [4.6, -3.4, 2.1]]) { box(x, 0, z, 1.3, .3, 1.3, 1); box(x, .3, z, .9, h, .9, 1); } box(3.1, 0, 1.7, .9, .9, .9, 1);
+lathe(-2.3, 1.4, [[.02, 0], [.2, .05], [.24, .5], [.2, .85], [.27, 1.3], [.12, 1.48], [.15, 1.58], [.14, 1.72], [.02, 1.8]], 2);
+const arena = compile(gl, `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 n; uniform mat4 vp; out vec3 w, nn; flat out float m; void main() { w = p; nn = n.xyz; m = n.w; gl_Position = vp * vec4(p, 1.); }`, `#version 300 es
+precision highp float; in vec3 w, nn; flat in float m; uniform vec3 eye, sun, amb, sky; uniform float bright; uniform vec4 lp[6]; uniform vec3 lc[6]; out vec4 o; ${NOISE}
+void main() { vec3 n = normalize(nn), c = mix(vec3(.1, .11, .135), vec3(.13, .2, .05), bright); float g = fbm(w * 2.3), gg = fbm(w * 11.);
+  if (m < .5) { vec2 t = abs(fract(w.xz / 2.) - .5); c *= mix(.72 + .5 * g - .4 * smoothstep(.485, .495, max(t.x, t.y)), .7 + .7 * g * gg * 2., bright); } else if (m < 1.5) c = vec3(.25, .24, .25) * (.65 + .6 * g); else c = vec3(.3, .31, .36);
+  vec3 L = amb * (.6 + .4 * n.y) + sun * max(0., dot(n, normalize(vec3(.45, .8, .5)))); for (int i = 0; i < 6; i++) { vec3 d = lp[i].xyz - w; float r = dot(d, d), f = max(0., 1. - r / (lp[i].w * lp[i].w)); L += lc[i] * f * f * max(0., dot(n, normalize(d)) * .8 + .2) * 4. / (3. + r); }
+  o = vec4(mix(sky, c * L, exp(-dot(w - eye, w - eye) * .0011)), 1.); }`);
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12); gl.bindVertexArray(null);
+
+// --- targets: colour + depth for the arena, the same colour WITHOUT depth for the effects, because they read the depth texture
+const empty = gl.createVertexArray(), FULL = `#version 300 es
+out vec2 uv; void main() { uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`;
+const blur = compile(gl, FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D src; uniform vec2 dir; uniform float cut; out vec4 o; void main() { vec3 s = vec3(0.); float w = 0.; for (int i = -5; i <= 5; i++) { float k = exp(-float(i * i) * .09); vec3 c = texture(src, uv + dir * float(i)).rgb; s += min(max(c - cut, 0.), vec3(4.)) * k; w += k; } o = vec4(s / w, 1.); }`);
+const final = compile(gl, FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D src, glow, wide; out vec4 o; void main() { vec3 c = texture(src, uv).rgb + texture(glow, uv).rgb * .5 + texture(wide, uv).rgb * .6; vec2 q = uv - .5; c *= 1. - dot(q, q) * .55;
+  c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); o = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.2))) * 43758.5) - .5) / 255., 1.); }`);
+let T = null; const tex = (w, h, inner, format, type, filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, format, type, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
+const colour = (w, h) => HDR ? tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR) : tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), fbo = (c, d) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0); if (d) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); return f; };
+function targets(w, h) { if (T?.w === w && T.h === h) return T; if (T) { T.t.forEach((t) => gl.deleteTexture(t)); T.f.forEach((f) => gl.deleteFramebuffer(f)); } const c = colour(w, h), d = tex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST), q = [w >> 2, h >> 2, w >> 4, h >> 4].map((x) => Math.max(1, x)), a = colour(q[0], q[1]), b = colour(q[0], q[1]), e = colour(q[2], q[3]), g = colour(q[2], q[3]); T = { w, h, c, d, q, a, b, e, g, t: [c, d, a, b, e, g], scene: fbo(c, d), over: fbo(c), fa: fbo(a), fb: fbo(b), fe: fbo(e), fg: fbo(g) }; T.f = [T.scene, T.over, T.fa, T.fb, T.fe, T.fg]; return T; }
+
+const fx = new Effects(gl); let bright = 0, orbit = .32, stop = 0, slow = 1; const view = { near: NEAR, far: FAR };
+function camera(w, h) { view.eye = [Math.sin(orbit) * 9.4, 4.1, Math.cos(orbit) * 9.4]; view.view = look(view.eye, [0, 1.25, 0]); view.proj = perspective(w / h < 1.2 ? 1 : .72, w / h); }
+function pass(s, target, w, h, set) { gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.useProgram(s.p); set(s.u); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+const bind = (unit, t, where) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(where, unit); };
+function render(w, h, effects = true) {
+  const t = targets(w, h), sky = bright ? [.32, .45, .6] : [.018, .022, .034], sun = bright ? [1.75, 1.6, 1.3] : [.55, .58, .72], amb = bright ? [.42, .5, .62] : [.2, .22, .3], L = fx.lights(), { u } = arena; camera(w, h); view.depth = t.d; fx.sun = sun; fx.ambient = amb; fx.bright = bright;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.scene); gl.viewport(0, 0, w, h); gl.clearColor(...sky, 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(arena.p); gl.uniformMatrix4fv(u.vp, false, mul(view.proj, view.view)); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.sun, sun); gl.uniform3fv(u.amb, amb); gl.uniform3fv(u.sky, sky); gl.uniform1f(u.bright, bright); gl.uniform4fv(u.lp, effects ? L.pos : new Float32Array(24).fill(1)); gl.uniform3fv(u.lc, effects ? L.col : new Float32Array(18)); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 7);
+  if (effects) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.over); fx.draw(view); } gl.disable(gl.DEPTH_TEST);
+  const [qw, qh, ew, eh] = t.q, B = (from, to, W, H, x, y, cut) => pass(blur, to, W, H, (v) => { bind(0, from, v.src); gl.uniform2f(v.dir, x, y); gl.uniform1f(v.cut, cut); });
+  B(t.c, t.fb, qw, qh, 1 / qw, 0, 1); B(t.b, t.fa, qw, qh, 0, 1 / qh, 0); B(t.a, t.fg, ew, eh, 1 / ew, 0, 0); B(t.g, t.fe, ew, eh, 0, 1 / eh, 0);
+  pass(final, null, w, h, (v) => { bind(0, t.c, v.src); bind(1, t.a, v.glow); bind(2, t.e, v.wide); });
+}
+
+/** One row per effect, one column per moment, plus numbers that find the usual mistakes without looking at the picture. */
+function strip({ names = Object.keys(RECIPES), w = 300, h = 200, light = 0 } = {}) {
+  const old = [canvas.width, canvas.height, bright, orbit, [...fx.time]], cols = Math.max(...names.map((n) => MOMENTS[n].length)), sheet = document.createElement('canvas'), g = sheet.getContext('2d', { willReadFrequently: true }), rows = [];
+  sheet.width = cols * w; sheet.height = names.length * h; canvas.width = w; canvas.height = h; bright = light; orbit = .32; const shot = (x, y) => { g.drawImage(canvas, x, y); return g.getImageData(x, y, w, h).data; };
+  fx.clear(); render(w, h, false); const base = shot(0, 0);
+  names.forEach((name, j) => { fx.clear(); fx.time = [0, 0]; fx.play(name, { seed: 7 });
+    MOMENTS[name].forEach((t, i) => { fx.time = [t, t]; render(w, h); const d = shot(i * w, j * h); let area = 0, white = 0, diff = 0, sat = 0;
+      for (let k = 0; k < d.length; k += 4) { const D = Math.max(Math.abs(d[k] - base[k]), Math.abs(d[k + 1] - base[k + 1]), Math.abs(d[k + 2] - base[k + 2])); if (D < 26) continue; const hi = Math.max(d[k], d[k + 1], d[k + 2]), lo = Math.min(d[k], d[k + 1], d[k + 2]); area++; diff += D; white += lo > 225; sat += hi ? (hi - lo) / hi : 0; }
+      rows.push({ name, t, area: area / (w * h), white: area ? white / area : 0, contrast: area ? diff / area : 0, saturation: area ? sat / area : 0, alive: fx.alive, draws: fx.draws });
+      g.font = '600 13px system-ui'; g.fillStyle = '#000a'; g.fillRect(i * w, j * h, i ? 52 : 130, 20); g.fillStyle = '#fff'; g.fillText(`${i ? '' : name + '  '}${t.toFixed(2)} s`, i * w + 6, j * h + 14); }); });
+  fx.clear(); [canvas.width, canvas.height, bright, orbit] = old; fx.time = old[4]; return { sheet, rows };
+}
+/** Limits that separated the good versions from the bad ones. */
+function judge(rows) { const out = []; for (const name of new Set(rows.map((r) => r.name))) { const R = rows.filter((r) => r.name === name), peak = R.reduce((a, b) => a.area > b.area ? a : b), say = (r, text) => out.push(`${name} ${r.t.toFixed(2)} s: ${text}`);
+    for (const r of R) if (r.area > .01 && r.white > .4) say(r, `white blob, ${(r.white * 100) | 0} % of the effect is blown out: lower the hot tone or stack fewer glows`); if (peak.area < .025) say(peak, 'too small to read at this camera distance'); if (peak.contrast < 38) say(peak, 'hardly differs from the background: more body, darker rim'); const last = R[R.length - 1]; if (last.area > peak.area * .75) say(last, 'does not end: the last frame is as large as the peak'); } return out.length ? out : ['no findings']; }
+const table = (rows) => 'effect      time   area  white  contrast  saturation  alive  draws\n' + rows.map((r) => `${r.name.padEnd(10)} ${r.t.toFixed(2).padStart(5)} ${(r.area * 100).toFixed(1).padStart(5)}% ${(r.white * 100).toFixed(0).padStart(4)}% ${r.contrast.toFixed(0).padStart(8)} ${r.saturation.toFixed(2).padStart(10)} ${String(r.alive).padStart(8)} ${String(r.draws).padStart(6)}`).join('\n');
+window.vfx = { fx, strip, judge, table, render };
+
+// --- the page: buttons, a loop, and the two clocks (hit-stop halts the game but not the impact)
+const out = document.getElementById('out'), bar = document.getElementById('bar'), button = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => run(b); bar.append(b); return b; }; let next = 0, order = 0; const names = Object.keys(RECIPES);
+const play = (name) => { fx.play(name); if (name !== 'portal' && name !== 'slam') stop = .06; next = 3; };
+for (const n of names) button(n, () => play(n)); button('bright ground', (b) => { bright = 1 - bright; b.ariaPressed = !!bright; }); button('slow motion', (b) => { slow = slow === 1 ? .15 : 1; b.ariaPressed = slow < 1; });
+const show = () => { out.replaceChildren(); out.style.display = 'block'; for (const light of [0, 1]) { const r = strip({ light }), p = document.createElement('pre'); p.textContent = judge(r.rows).join('\n') + '\n\n' + table(r.rows); out.append(r.sheet, p); } }; button('frame strip', show); out.onclick = () => { out.style.display = 'none'; };
+targets(64, 64); camera(64, 64); view.depth = T.d; gl.bindFramebuffer(gl.FRAMEBUFFER, T.over); fx.warm(view); document.documentElement.dataset.ready = 1;
+if (new URLSearchParams(location.search).has('strip')) show(); let last = performance.now();
+requestAnimationFrame(function loop(now) {
+  requestAnimationFrame(loop); const real = Math.min(.05, (now - last) / 1000) * slow; last = now; if (out.style.display === 'block' || window.vfx.hold) return; stop -= real; fx.advance(stop > 0 ? 0 : real, real); orbit += real * .05; next -= real; if (next < 0) play(names[order++ % names.length]);
+  const k = Math.min(devicePixelRatio, 1.5), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } render(w, h);
+});
+</script>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "webgl-game-skills",
+  "description": "Eight skills for making browser games out of code alone: a WebGL2 engine, layered effects, procedural sound and music, levels that can be finished, solvers and opponents, typefaces, game feel, translation, and tests without a GPU.",
+  "version": "1.0.0",
+  "author": { "name": "webgl-game-skills contributors" },
+  "license": "MIT",
+  "keywords": ["webgl2", "game-development", "procedural", "vfx", "web-audio", "level-generation", "font", "i18n", "testing"]
+}

@@ -1,0 +1,6 @@
+{
+ "Paused": "一時停止",
+ "Restart from the last checkpoint": "最後のチェックポイントからやり直す",
+ "Resume": "つづける",
+ "{v} {n|coin|coins} collected": "コイン{v}枚を獲得"
+}
