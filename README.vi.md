@@ -6,16 +6,6 @@
 
 Tám skill dạy trợ lý lập trình AI làm game trên trình duyệt chỉ bằng code: không mô hình có sẵn, không hình ảnh, không file âm thanh, không framework, không bước build. Dùng được trong Claude Code và mọi trợ lý khác đọc được định dạng mở *Agent Skills* (một thư mục có file `SKILL.md`).
 
-Tất cả được viết ra trong lúc làm game thật, và trình bày theo cách bọn mình từng mong tìm thấy:
-
-- **ý chính trong mười dòng**, để hiểu mình đang làm gì trước khi chép
-- **những con số dùng được**, và chuyện gì xảy ra khi vượt khỏi chúng
-- **các bẫy**: triệu chứng → nguyên nhân → cách sửa, cái nào cũng gặp thật
-- **script chạy được ngay**: ngắn, có chú thích, không cần thư viện, có trang demo
-- **bằng chứng**: `node check.mjs` chạy tất cả
-
-Nội dung skill viết bằng tiếng Anh để trợ lý nào cũng dùng được. Bạn cứ hỏi bằng tiếng Việt.
-
 ## Cài đặt
 
 Trong Claude Code:
@@ -31,6 +21,18 @@ Chỉ cần một skill, hoặc dùng trợ lý khác: chép một thư mục tr
 Sau đó cứ hỏi điều bạn cần, trợ lý sẽ tự mở đúng skill:
 
 > *Cảnh WebGL của tôi phẳng và xám quá, thiếu gì?* · *Làm vụ nổ cho game thủ thành, nhìn rõ cả trên nền cỏ.* · *Cần tiếng nhặt xu cao dần theo combo.* · *Mọi màn trong game giải đố của tôi có giải được không?* · *Cú nhảy cứ lơ lửng.* · *Thêm tiếng Việt, tiếng Nhật và tiếng Đức.* · *Sửa xong game còn chạy đúng không?*
+
+## Mỗi skill có gì
+
+Tất cả được viết ra trong lúc làm game thật, và trình bày theo cách bọn mình từng mong tìm thấy:
+
+- **ý chính trong mười dòng**, để hiểu mình đang làm gì trước khi chép
+- **những con số dùng được**, và chuyện gì xảy ra khi vượt khỏi chúng
+- **các bẫy**: triệu chứng → nguyên nhân → cách sửa, cái nào cũng gặp thật
+- **script chạy được ngay**: ngắn, có chú thích, không cần thư viện, có trang demo
+- **bằng chứng**: `node check.mjs` chạy tất cả
+
+Nội dung skill viết bằng tiếng Anh để trợ lý nào cũng dùng được. Bạn cứ hỏi bằng tiếng Việt.
 
 ## Tám skill
 

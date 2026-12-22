@@ -6,14 +6,6 @@
 
 Eight skills that teach a coding agent to make browser games out of code alone: no models, no images, no sound files, no framework, no build step. They work in Claude Code and in every other agent that reads the open *Agent Skills* format (a folder with a `SKILL.md`).
 
-Everything in here was written while building real games, and it is written down the way we wish we had found it:
-
-- **the model in ten lines**, so that you know what you are doing before you copy anything
-- **numbers that work**, and what happens outside of them
-- **traps**: symptom → cause → repair, each of them met in real work
-- **scripts that run as they are**: small, commented, without dependencies, with a demo page
-- **proofs**: `node check.mjs` runs them all
-
 ## Install
 
 In Claude Code:
@@ -29,6 +21,16 @@ Only one of them, or another agent: copy a folder from `skills/` into `~/.claude
 Then simply ask for what you need. The agent opens the right skill by itself:
 
 > *My WebGL scene looks flat and grey. What is missing?* · *Make an explosion for my tower defence that also reads on grass.* · *I need a coin sound that climbs with the combo.* · *Is every level of my puzzle game solvable?* · *The jump feels floaty.* · *Add Vietnamese, Japanese and German.* · *Does my game still work after this change?*
+
+## How a skill is written
+
+Everything in here was written while building real games, and it is written down the way we wish we had found it:
+
+- **the model in ten lines**, so that you know what you are doing before you copy anything
+- **numbers that work**, and what happens outside of them
+- **traps**: symptom → cause → repair, each of them met in real work
+- **scripts that run as they are**: small, commented, without dependencies, with a demo page
+- **proofs**: `node check.mjs` runs them all
 
 ## The skills
 
